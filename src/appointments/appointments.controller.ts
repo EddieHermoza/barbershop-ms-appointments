@@ -1,0 +1,96 @@
+import { Controller } from '@nestjs/common'
+import { MessagePattern, Payload } from '@nestjs/microservices'
+import { ValidateId } from 'src/common/pipes/validate-id.pipe'
+import { AppointmentStatus } from '@prisma/client'
+import { ValidateDate } from 'src/common/pipes/validate-date.pipe'
+
+import { AppointmentsService } from './appointments.service'
+import { CreateAppointmentDto } from './dto/create-appointment.dto'
+import { UpdateAppointmentDto } from './dto/update-appointment.dto'
+import { AppointmentQueryDto } from './dto/appointment-query.dto'
+
+@Controller()
+export class AppointmentsController {
+  constructor(private readonly appointmentsService: AppointmentsService) {}
+  @MessagePattern('create-appointment')
+  create(@Payload() createAppointmentDto: CreateAppointmentDto) {
+    return this.appointmentsService.create(createAppointmentDto)
+  }
+
+  @MessagePattern('get-all-appointments')
+  findAll(@Payload() params: AppointmentQueryDto) {
+    return this.appointmentsService.findAll(params)
+  }
+
+  @MessagePattern('get-appointments-by-day')
+  findAllAppointementByDate(@Payload('date', ValidateDate) date: Date) {
+    return this.appointmentsService.findAppointmentsByDay(date)
+  }
+
+  @MessagePattern('get-appointments-today')
+  findAllAppointmentsToday() {
+    return this.appointmentsService.findAppointmentsToday()
+  }
+
+  @MessagePattern('get-appointments-by-barber')
+  findAllAppointmentsByBarber(
+    @Payload('barberId', ValidateId) barberId: number,
+  ) {
+    return this.appointmentsService.findAppointmentsByBarber(barberId)
+  }
+
+  @MessagePattern('get-appointments-by-customer')
+  findAllAppointmentsByUser(@Payload('userId', ValidateId) userId: number) {
+    return this.appointmentsService.findAppointmentsByCustomer(userId)
+  }
+
+  @MessagePattern('get-appointment-by-id')
+  findOne(@Payload('id', ValidateId) id: number) {
+    return this.appointmentsService.findOne(id)
+  }
+
+  @MessagePattern('update-appointment')
+  update(@Payload() updateAppointmentDto: UpdateAppointmentDto) {
+    return this.appointmentsService.update(
+      updateAppointmentDto.id,
+      updateAppointmentDto,
+    )
+  }
+
+  @MessagePattern('remove-appointment')
+  remove(@Payload('id', ValidateId) id: number) {
+    return this.appointmentsService.remove(id)
+  }
+
+  @MessagePattern('confirm-appointment')
+  confirmAppointment(@Payload('id', ValidateId) id: number) {
+    return this.appointmentsService.updateStatus(
+      id,
+      AppointmentStatus.CONFIRMADA,
+    )
+  }
+
+  @MessagePattern('start-appointment')
+  startAppointment(@Payload('id', ValidateId) id: number) {
+    return this.appointmentsService.updateStatus(
+      id,
+      AppointmentStatus.EN_PROCESO,
+    )
+  }
+
+  @MessagePattern('cancel-appointment')
+  cancelAppointment(@Payload('id', ValidateId) id: number) {
+    return this.appointmentsService.updateStatus(
+      id,
+      AppointmentStatus.CANCELADA,
+    )
+  }
+
+  @MessagePattern('complete-appointment')
+  completeAppointment(@Payload('id', ValidateId) id: number) {
+    return this.appointmentsService.updateStatus(
+      id,
+      AppointmentStatus.COMPLETADA,
+    )
+  }
+}

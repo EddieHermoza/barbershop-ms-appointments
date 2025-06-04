@@ -6,6 +6,8 @@ interface EnvVariables {
   DATABASE_URL: string
   USERS_MS_HOST: string
   USERS_MS_PORT: number
+  SERVICES_MS_HOST: string
+  SERVICES_MS_PORT: number
 }
 
 const envSchema = joi
@@ -14,6 +16,8 @@ const envSchema = joi
     DATABASE_URL: joi.string().required(),
     USERS_MS_HOST: joi.string().required(),
     USERS_MS_PORT: joi.number().required(),
+    SERVICES_MS_HOST: joi.string().required(),
+    SERVICES_MS_PORT: joi.number().required(),
   })
   .unknown(true)
 
@@ -29,4 +33,6 @@ export const envs = {
   databaseUrl: envVariables.DATABASE_URL,
   usersMsHost: envVariables.USERS_MS_HOST,
   usersMsPort: envVariables.USERS_MS_PORT,
+  servicesMsHost: envVariables.SERVICES_MS_HOST,
+  servicesMsPort: envVariables.SERVICES_MS_PORT,
 }

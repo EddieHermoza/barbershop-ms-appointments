@@ -16,6 +16,7 @@ import { CreateAppointmentDto } from './dto/create-appointment.dto'
 export class AppointmentsService extends PrismaClient implements OnModuleInit {
   constructor(
     @Inject(Services.USERS_MS) private readonly usersService: ClientProxy,
+    @Inject(Services.SERVICES_MS) private readonly servicesService: ClientProxy,
   ) {
     super()
   }
@@ -23,12 +24,25 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
     await this.$connect()
   }
   async create(createAppointmentDto: CreateAppointmentDto) {
-    const { customerId, barberId } = createAppointmentDto
-
+    console.warn(createAppointmentDto)
+    const { customerId, barberId, serviceId } = createAppointmentDto
+    const Service = await firstValueFrom(
+      this.servicesService
+        .send('get-service-by-id', {
+          id: serviceId,
+        })
+        .pipe(
+          catchError((e) => {
+            console.warn(e)
+            throw new RpcException(e)
+          }),
+        ),
+    )
+    console.warn(Service)
     const Customer = await firstValueFrom(
       this.usersService
         .send('get-customer-by-id', {
-          customerId,
+          id: customerId,
         })
         .pipe(
           catchError((e) => {
@@ -36,11 +50,11 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
           }),
         ),
     )
-
-    const { Barber } = await firstValueFrom(
+    console.warn(Customer)
+    const Barber = await firstValueFrom(
       this.usersService
         .send('get-barber-by-id', {
-          barberId,
+          id: barberId,
         })
         .pipe(
           catchError((e) => {
@@ -48,17 +62,28 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
           }),
         ),
     )
+    console.warn(Barber)
+    if (!Service.isActive) {
+      throw new NotFoundRpcException('El servicio no esta habilitado')
+    }
 
-    if (!Customer.isActive)
+    if (!Customer.User.isActive)
       throw new NotFoundRpcException('El cliente no esta habilitado')
 
     if (!Barber.isActive)
       throw new NotFoundRpcException('El barbero no esta habilitado')
 
-    const newAppointment = await this.appointment.create({
-      data: createAppointmentDto,
-    })
-    return newAppointment
+    try {
+      const newAppointment = await this.appointment.create({
+        data: createAppointmentDto,
+      })
+      return newAppointment
+    } catch (e) {
+      if (e.code) throw new PrismaRpcException(e)
+      throw new InternalServerErrorRpcException(
+        'Hubo un error al crear la cita',
+      )
+    }
   }
 
   async findAll({
@@ -70,18 +95,28 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
   }: AppointmentQueryDto) {
     const pages = page || 1
     const skip = (pages - 1) * limit
-    return await this.appointment.findMany({
-      where: {
-        scheduledAt: {
-          ...(from_date ? { gte: from_date } : {}),
-          ...(to_date ? { lte: to_date } : {}),
-        },
-        ...(status ? { status: status } : {}),
-        isArchived: false,
+
+    const where = {
+      scheduledAt: {
+        ...(from_date ? { gte: from_date } : {}),
+        ...(to_date ? { lte: to_date } : {}),
       },
-      take: limit,
-      skip: skip,
-    })
+      ...(status ? { status: status } : {}),
+      isArchived: false,
+    }
+
+    const [data, total] = await Promise.all([
+      this.appointment.findMany({
+        where,
+        take: limit,
+        skip,
+      }),
+      this.appointment.count({ where }),
+    ])
+
+    const totalPages = Math.ceil(total / limit)
+
+    return { data, total, totalPages }
   }
 
   async findOne(id: number) {
@@ -106,9 +141,7 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
       })
       return updatedAppointment
     } catch (error) {
-      if (error.code) {
-        throw new PrismaRpcException(error)
-      }
+      if (error.code) throw new PrismaRpcException(error)
 
       throw new InternalServerErrorRpcException(
         `Error al actualizar el administrador`,
@@ -128,10 +161,8 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
       })
       if (arhivedAppointment)
         return { message: `La cita con el ID ${id} fue archivada` }
-    } catch (error) {
-      if (error.code) {
-        throw new PrismaRpcException(error)
-      }
+    } catch (e) {
+      if (e.code) throw new PrismaRpcException(e)
 
       throw new InternalServerErrorRpcException(
         `Error al actualizar el administrador`,
@@ -146,7 +177,7 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
       where: {
         scheduledAt: {
           gte: start,
-          lt: end,
+          lte: end,
         },
         isArchived: false,
       },
@@ -168,7 +199,7 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
       where: {
         scheduledAt: {
           gte: today,
-          lt: tomorrow,
+          lte: tomorrow,
         },
         isArchived: false,
       },
@@ -184,7 +215,7 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
         barberId: id,
         scheduledAt: {
           ...(start ? { gte: start } : {}),
-          ...(end ? { lt: end } : {}),
+          ...(end ? { lte: end } : {}),
         },
         isArchived: false,
       },
@@ -202,7 +233,7 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
         isArchived: false,
         scheduledAt: {
           ...(start ? { gte: start } : {}),
-          ...(end ? { lt: end } : {}),
+          ...(end ? { lte: end } : {}),
         },
       },
     })
@@ -222,14 +253,41 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
         },
       })
       return updatedAppointment
-    } catch (error) {
-      if (error.code) {
-        throw new PrismaRpcException(error)
-      }
+    } catch (e) {
+      if (e.code) throw new PrismaRpcException(e)
 
       throw new InternalServerErrorRpcException(
         `Error al actualizar el administrador`,
       )
     }
+  }
+  async getTopCustomers(limit: number) {
+    return this.appointment.groupBy({
+      by: ['customerId'],
+      _count: { customerId: true },
+      where: { isArchived: false },
+      orderBy: { _count: { customerId: 'desc' } },
+      take: limit,
+    })
+  }
+
+  async getTopServices(limit: number) {
+    return this.appointment.groupBy({
+      by: ['serviceId'],
+      _count: { serviceId: true },
+      where: { isArchived: false },
+      orderBy: { _count: { serviceId: 'desc' } },
+      take: limit,
+    })
+  }
+
+  async getTopBarbers(limit: number) {
+    return this.appointment.groupBy({
+      by: ['barberId'],
+      _count: { barberId: true },
+      where: { isArchived: false },
+      orderBy: { _count: { barberId: 'desc' } },
+      take: limit,
+    })
   }
 }

@@ -12,7 +12,7 @@ interface PrismaConflictException {
 export class PrismaRpcException extends RpcException {
   constructor(e: PrismaConflictException) {
     let message = 'Ocurrió un error inesperado.'
-    let code = HttpStatus.BAD_REQUEST
+    let statusCode = HttpStatus.BAD_REQUEST
     let error = 'Bad Request'
     switch (e.code) {
       case 'P2002':
@@ -25,7 +25,7 @@ export class PrismaRpcException extends RpcException {
         message = `Error de base de datos: código ${e.code}`
     }
 
-    super({ message, code, error })
+    super({ message, statusCode, error })
     this.name = 'PrismaRpcException'
   }
 }

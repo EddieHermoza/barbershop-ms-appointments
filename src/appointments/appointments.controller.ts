@@ -93,4 +93,19 @@ export class AppointmentsController {
       AppointmentStatus.COMPLETADA,
     )
   }
+
+  @MessagePattern('get-top-customers')
+  getTopCustomers(@Payload('limit') limit: number) {
+    return this.appointmentsService.getTopCustomers(limit)
+  }
+
+  @MessagePattern('get-top-barbers')
+  getTopBarbers(@Payload('limit') limit: number) {
+    return this.appointmentsService.getTopBarbers(limit)
+  }
+
+  @MessagePattern('get-top-services')
+  getTopServices(@Payload('limit') limit: number) {
+    return this.appointmentsService.getTopServices(limit)
+  }
 }

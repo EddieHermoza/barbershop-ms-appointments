@@ -2,7 +2,7 @@ import { Controller } from '@nestjs/common'
 import { MessagePattern, Payload } from '@nestjs/microservices'
 import { ValidateId } from 'src/common/pipes/validate-id.pipe'
 import { AppointmentStatus } from '@prisma/client'
-import { ValidateDate } from 'src/common/pipes/validate-date.pipe'
+import { PaginatedQueryDto } from 'src/common/dto/paginated-query.dto'
 
 import { AppointmentsService } from './appointments.service'
 import { CreateAppointmentDto } from './dto/create-appointment.dto'
@@ -23,13 +23,23 @@ export class AppointmentsController {
   }
 
   @MessagePattern('get-appointments-by-day')
-  findAllAppointementByDate(@Payload('date', ValidateDate) date: Date) {
+  findAllAppointementByDate(@Payload('date') date: Date) {
     return this.appointmentsService.findAppointmentsByDay(date)
   }
 
   @MessagePattern('get-appointments-today')
   findAllAppointmentsToday() {
     return this.appointmentsService.findAppointmentsToday()
+  }
+
+  @MessagePattern('get-available-appointments')
+  findAvailableAppointments() {
+    return this.appointmentsService.findAvailableAppointments()
+  }
+
+  @MessagePattern('get-appointments-request')
+  findAppointmentsRequest(@Payload() payload: PaginatedQueryDto) {
+    return this.appointmentsService.findAppointmentsRequest(payload)
   }
 
   @MessagePattern('get-appointments-by-barber')
@@ -40,8 +50,10 @@ export class AppointmentsController {
   }
 
   @MessagePattern('get-appointments-by-customer')
-  findAllAppointmentsByUser(@Payload('userId', ValidateId) userId: number) {
-    return this.appointmentsService.findAppointmentsByCustomer(userId)
+  findAllAppointmentsByCustomer(
+    @Payload('customerId', ValidateId) customerId: number,
+  ) {
+    return this.appointmentsService.findAppointmentsByCustomer(customerId)
   }
 
   @MessagePattern('get-appointment-by-id')
@@ -91,6 +103,14 @@ export class AppointmentsController {
     return this.appointmentsService.updateStatus(
       id,
       AppointmentStatus.COMPLETADA,
+    )
+  }
+
+  @MessagePattern('reject-appointment')
+  rejectAppointment(@Payload('id', ValidateId) id: number) {
+    return this.appointmentsService.updateStatus(
+      id,
+      AppointmentStatus.RECHAZADA,
     )
   }
 

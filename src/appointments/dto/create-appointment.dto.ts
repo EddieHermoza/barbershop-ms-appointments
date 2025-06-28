@@ -1,6 +1,6 @@
-import { AppointmentStatus } from '@prisma/client'
 import { Type } from 'class-transformer'
 import { IsDate, IsEnum, IsInt, IsOptional, IsString } from 'class-validator'
+import { AppointmentStatus } from '@prisma/client'
 
 export class CreateAppointmentDto {
   @Type(() => Date)

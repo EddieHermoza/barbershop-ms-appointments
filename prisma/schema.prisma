@@ -14,18 +14,22 @@ datasource db {
 }
 
 model Appointment {
-  id          Int               @id @default(autoincrement())
-  created     DateTime          @default(now())
-  scheduledAt DateTime
-  customerId  Int
-  barberId    Int
-  serviceId   Int
-  status      AppointmentStatus @default(PENDIENTE)
-  notes       String?           @db.Text
-  isArchived  Boolean           @default(false)
+  id           Int               @id @default(autoincrement())
+  created      DateTime          @default(now())
+  scheduledAt  DateTime
+  customerId   Int
+  customerName String            @default("")
+  barberId     Int
+  barberName   String            @default("")
+  serviceId    Int
+  serviceName  String            @default("")
+  status       AppointmentStatus @default(PENDIENTE)
+  notes        String?           @db.Text
+  isArchived   Boolean           @default(false)
 }
 
 enum AppointmentStatus {
+  RECHAZADA
   PENDIENTE
   CONFIRMADA
   EN_PROCESO

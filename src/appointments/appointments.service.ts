@@ -7,6 +7,10 @@ import { catchError, firstValueFrom } from 'rxjs'
 import { NotFoundRpcException } from 'src/common/exceptions/not-found.exception'
 import { PrismaRpcException } from 'src/common/exceptions/prisma.exception'
 import { InternalServerErrorRpcException } from 'src/common/exceptions/internal-error.exception'
+import { PaginatedQueryDto } from 'src/common/dto/paginated-query.dto'
+import { DateTime } from 'luxon'
+import { BadRequestRcpException } from 'src/common/exceptions/bad-request.exception'
+import { plainToInstance } from 'class-transformer'
 
 import { AppointmentQueryDto } from './dto/appointment-query.dto'
 import { UpdateAppointmentDto } from './dto/update-appointment.dto'
@@ -24,58 +28,65 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
     await this.$connect()
   }
   async create(createAppointmentDto: CreateAppointmentDto) {
-    console.warn(createAppointmentDto)
-    const { customerId, barberId, serviceId } = createAppointmentDto
+    const dto = plainToInstance(CreateAppointmentDto, createAppointmentDto)
+
+    const today = DateTime.now().setZone('America/Lima')
+
+    const scheduled = DateTime.fromJSDate(dto.scheduledAt).setZone(
+      'America/Lima',
+    )
+
+    const { customerId, barberId, serviceId } = dto
+
     const Service = await firstValueFrom(
-      this.servicesService
-        .send('get-service-by-id', {
-          id: serviceId,
-        })
-        .pipe(
-          catchError((e) => {
-            console.warn(e)
-            throw new RpcException(e)
-          }),
-        ),
+      this.servicesService.send('get-service-by-id', { id: serviceId }).pipe(
+        catchError((e) => {
+          console.warn(e)
+          throw new RpcException(e)
+        }),
+      ),
     )
-    console.warn(Service)
+
     const Customer = await firstValueFrom(
-      this.usersService
-        .send('get-customer-by-id', {
-          id: customerId,
-        })
-        .pipe(
-          catchError((e) => {
-            throw new RpcException(e)
-          }),
-        ),
+      this.usersService.send('get-customer-by-id', { id: customerId }).pipe(
+        catchError((e) => {
+          throw new RpcException(e)
+        }),
+      ),
     )
-    console.warn(Customer)
+
     const Barber = await firstValueFrom(
-      this.usersService
-        .send('get-barber-by-id', {
-          id: barberId,
-        })
-        .pipe(
-          catchError((e) => {
-            throw new RpcException(e)
-          }),
-        ),
+      this.usersService.send('get-barber-by-id', { id: barberId }).pipe(
+        catchError((e) => {
+          throw new RpcException(e)
+        }),
+      ),
     )
-    console.warn(Barber)
+
     if (!Service.isActive) {
-      throw new NotFoundRpcException('El servicio no esta habilitado')
+      throw new NotFoundRpcException('El servicio no está habilitado')
     }
 
-    if (!Customer.User.isActive)
-      throw new NotFoundRpcException('El cliente no esta habilitado')
+    if (!Customer.isActive) {
+      throw new NotFoundRpcException('El cliente no está habilitado')
+    }
 
-    if (!Barber.isActive)
-      throw new NotFoundRpcException('El barbero no esta habilitado')
+    if (!Barber.isActiveBarber) {
+      throw new NotFoundRpcException('El barbero no está habilitado')
+    }
+
+    if (scheduled <= today.plus({ hours: 1 })) {
+      throw new BadRequestRcpException('La fecha programada no es válida')
+    }
 
     try {
       const newAppointment = await this.appointment.create({
-        data: createAppointmentDto,
+        data: {
+          ...dto,
+          serviceName: Service.name,
+          customerName: `${Customer.name} ${Customer.lastName}`,
+          barberName: `${Barber.name} ${Barber.lastName}`,
+        },
       })
       return newAppointment
     } catch (e) {
@@ -185,21 +196,57 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
     return appointments
   }
 
+  async findAppointmentsRequest({ page, limit }: PaginatedQueryDto) {
+    const today = DateTime.now().setZone('America/Lima').startOf('day')
+
+    const pages = page || 1
+    const skip = (pages - 1) * limit
+
+    const where = {
+      status: AppointmentStatus.PENDIENTE,
+      scheduledAt: {
+        gte: today.toJSDate(),
+      },
+      isArchived: false,
+    }
+
+    const [data, total] = await Promise.all([
+      this.appointment.findMany({
+        where,
+        take: limit,
+        skip: skip,
+      }),
+      this.appointment.count({ where }),
+    ])
+
+    const totalPages = Math.min(total / limit)
+    return { data, total, totalPages }
+  }
+
+  async findAvailableAppointments() {
+    const today = DateTime.now().setZone('America/Lima').startOf('day')
+    const appointments = await this.appointment.findMany({
+      where: {
+        status: AppointmentStatus.CONFIRMADA || AppointmentStatus.EN_PROCESO,
+        scheduledAt: {
+          gte: today.toJSDate(),
+        },
+        isArchived: false,
+      },
+    })
+    return appointments
+  }
+
   async findAppointmentsToday() {
-    const now = new Date()
+    const today = DateTime.now().setZone('America/Lima').startOf('day')
 
-    const today = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-    )
-
-    const tomorrow = new Date(today)
-    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
+    const tomorrow = today.plus({ days: 1 })
 
     const appointments = await this.appointment.findMany({
       where: {
         scheduledAt: {
-          gte: today,
-          lte: tomorrow,
+          gte: today.toJSDate(),
+          lte: tomorrow.toJSDate(),
         },
         isArchived: false,
       },
@@ -224,12 +271,12 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
     return appointments
   }
 
-  async findAppointmentsByCustomer(id: number, date?: Date) {
+  async findAppointmentsByCustomer(customerId: number, date?: Date) {
     const start = date ? startOfDay(date) : null
     const end = date ? endOfDay(date) : null
     const appointments = await this.appointment.findMany({
       where: {
-        customerId: id,
+        customerId: customerId,
         isArchived: false,
         scheduledAt: {
           ...(start ? { gte: start } : {}),

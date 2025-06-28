@@ -227,7 +227,14 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
     const today = DateTime.now().setZone('America/Lima').startOf('day')
     const appointments = await this.appointment.findMany({
       where: {
-        status: AppointmentStatus.CONFIRMADA || AppointmentStatus.EN_PROCESO,
+        status: {
+          in: [
+            AppointmentStatus.CONFIRMADA,
+            AppointmentStatus.EN_PROCESO,
+            AppointmentStatus.CANCELADA,
+            AppointmentStatus.COMPLETADA,
+          ],
+        },
         scheduledAt: {
           gte: today.toJSDate(),
         },

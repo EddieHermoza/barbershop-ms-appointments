@@ -8,6 +8,7 @@ import { AppointmentsService } from './appointments.service'
 import { CreateAppointmentDto } from './dto/create-appointment.dto'
 import { UpdateAppointmentDto } from './dto/update-appointment.dto'
 import { AppointmentQueryDto } from './dto/appointment-query.dto'
+import { CreateAppointmentByAdminDto } from './dto/create-appointment-by-admin.dto'
 
 @Controller()
 export class AppointmentsController {
@@ -15,6 +16,11 @@ export class AppointmentsController {
   @MessagePattern('create-appointment')
   create(@Payload() createAppointmentDto: CreateAppointmentDto) {
     return this.appointmentsService.create(createAppointmentDto)
+  }
+
+  @MessagePattern('create-appointment-by-admin')
+  createByAdmin(@Payload() dto: CreateAppointmentByAdminDto) {
+    return this.appointmentsService.createByAdmin(dto)
   }
 
   @MessagePattern('get-all-appointments')

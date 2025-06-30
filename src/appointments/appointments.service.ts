@@ -15,6 +15,7 @@ import { plainToInstance } from 'class-transformer'
 import { AppointmentQueryDto } from './dto/appointment-query.dto'
 import { UpdateAppointmentDto } from './dto/update-appointment.dto'
 import { CreateAppointmentDto } from './dto/create-appointment.dto'
+import { CreateAppointmentByAdminDto } from './dto/create-appointment-by-admin.dto'
 
 @Injectable()
 export class AppointmentsService extends PrismaClient implements OnModuleInit {
@@ -86,6 +87,68 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
           serviceName: Service.name,
           customerName: `${Customer.name} ${Customer.lastName}`,
           barberName: `${Barber.name} ${Barber.lastName}`,
+        },
+      })
+      return newAppointment
+    } catch (e) {
+      if (e.code) throw new PrismaRpcException(e)
+      throw new InternalServerErrorRpcException(
+        'Hubo un error al crear la cita',
+      )
+    }
+  }
+
+  async createByAdmin(createAppointmentByAdmin: CreateAppointmentByAdminDto) {
+    const dto = plainToInstance(
+      CreateAppointmentByAdminDto,
+      createAppointmentByAdmin,
+    )
+
+    const today = DateTime.now().setZone('America/Lima')
+
+    const scheduled = DateTime.fromJSDate(dto.scheduledAt).setZone(
+      'America/Lima',
+    )
+
+    const { customerName, barberId, serviceId } = dto
+
+    const Service = await firstValueFrom(
+      this.servicesService.send('get-service-by-id', { id: serviceId }).pipe(
+        catchError((e) => {
+          console.warn(e)
+          throw new RpcException(e)
+        }),
+      ),
+    )
+
+    const Barber = await firstValueFrom(
+      this.usersService.send('get-barber-by-id', { id: barberId }).pipe(
+        catchError((e) => {
+          throw new RpcException(e)
+        }),
+      ),
+    )
+
+    if (!Service.isActive) {
+      throw new NotFoundRpcException('El servicio no está habilitado')
+    }
+    if (!Barber.isActiveBarber) {
+      throw new NotFoundRpcException('El barbero no está habilitado')
+    }
+
+    if (scheduled <= today.plus({ hours: 1 })) {
+      throw new BadRequestRcpException('La fecha programada no es válida')
+    }
+
+    try {
+      const newAppointment = await this.appointment.create({
+        data: {
+          ...dto,
+          customerId: 0,
+          serviceName: Service.name,
+          customerName: customerName,
+          barberName: `${Barber.name} ${Barber.lastName}`,
+          status: 'CONFIRMADA',
         },
       })
       return newAppointment

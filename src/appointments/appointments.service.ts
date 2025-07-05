@@ -39,7 +39,7 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
     )
 
     const { customerId, barberId, serviceId } = dto
-    const { paymentType } = dto
+    const { paymentType, ...rest } = dto
     const Service = await firstValueFrom(
       this.servicesService.send('get-service-by-id', { id: serviceId }).pipe(
         catchError((e) => {
@@ -84,7 +84,7 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
     try {
       const newAppointment = await this.appointment.create({
         data: {
-          ...dto,
+          ...rest,
           serviceName: Service.name,
           customerName: `${Customer.name} ${Customer.lastName}`,
           barberName: `${Barber.name} ${Barber.lastName}`,
@@ -111,6 +111,7 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
       }
       return newAppointment
     } catch (e) {
+      console.warn(e.message)
       if (e.code) throw new PrismaRpcException(e)
       throw new InternalServerErrorRpcException(
         'Hubo un error al crear la cita',

@@ -22,6 +22,7 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
   constructor(
     @Inject(Services.USERS_MS) private readonly usersService: ClientProxy,
     @Inject(Services.SERVICES_MS) private readonly servicesService: ClientProxy,
+    @Inject(Services.PAYMENTS_MS) private readonly paymentService: ClientProxy,
   ) {
     super()
   }
@@ -38,7 +39,7 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
     )
 
     const { customerId, barberId, serviceId } = dto
-
+    const { paymentType } = dto
     const Service = await firstValueFrom(
       this.servicesService.send('get-service-by-id', { id: serviceId }).pipe(
         catchError((e) => {
@@ -89,6 +90,25 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
           barberName: `${Barber.name} ${Barber.lastName}`,
         },
       })
+      if (newAppointment) {
+        await firstValueFrom(
+          this.paymentService
+            .send('create-payment', {
+              appointmentId: newAppointment.id,
+              customerId: newAppointment.customerId,
+              customerName: newAppointment.customerName,
+              amount: Service.price,
+              type: paymentType,
+              status: 'PENDIENTE',
+            })
+            .pipe(
+              catchError((e) => {
+                console.warn(e)
+                throw new RpcException(e)
+              }),
+            ),
+        )
+      }
       return newAppointment
     } catch (e) {
       if (e.code) throw new PrismaRpcException(e)
@@ -110,7 +130,7 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
       'America/Lima',
     )
 
-    const { customerName, barberId, serviceId } = dto
+    const { customerName, barberId, serviceId, paymentType, ...rest } = dto
 
     const Service = await firstValueFrom(
       this.servicesService.send('get-service-by-id', { id: serviceId }).pipe(
@@ -143,7 +163,9 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
     try {
       const newAppointment = await this.appointment.create({
         data: {
-          ...dto,
+          ...rest,
+          barberId: barberId,
+          serviceId: serviceId,
           customerId: 0,
           serviceName: Service.name,
           customerName: customerName,
@@ -151,8 +173,28 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
           status: 'CONFIRMADA',
         },
       })
+      if (newAppointment) {
+        await firstValueFrom(
+          this.paymentService
+            .send('create-payment', {
+              appointmentId: newAppointment.id,
+              customerId: newAppointment.customerId,
+              customerName: newAppointment.customerName,
+              amount: Service.price,
+              type: paymentType,
+              status: 'PENDIENTE',
+            })
+            .pipe(
+              catchError((e) => {
+                console.warn(e)
+                throw new RpcException(e)
+              }),
+            ),
+        )
+      }
       return newAppointment
     } catch (e) {
+      console.warn(e.message)
       if (e.code) throw new PrismaRpcException(e)
       throw new InternalServerErrorRpcException(
         'Hubo un error al crear la cita',
@@ -369,12 +411,60 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
           status,
         },
       })
+      const { status: appointmentStatus } = updatedAppointment
+
+      if (appointmentStatus === 'CONFIRMADA') {
+        await firstValueFrom(
+          this.paymentService
+            .send('change-payment-status', {
+              appointmentId: updatedAppointment.id,
+              status: 'PENDIENTE',
+            })
+            .pipe(
+              catchError((e) => {
+                console.warn(e)
+                throw new RpcException(e)
+              }),
+            ),
+        )
+      }
+
+      if (appointmentStatus === 'CANCELADA') {
+        await firstValueFrom(
+          this.paymentService
+            .send('change-payment-status', {
+              appointmentId: updatedAppointment.id,
+              status: 'CANCELADO',
+            })
+            .pipe(
+              catchError((e) => {
+                console.warn(e)
+                throw new RpcException(e)
+              }),
+            ),
+        )
+      }
+      if (appointmentStatus === 'COMPLETADA') {
+        await firstValueFrom(
+          this.paymentService
+            .send('change-payment-status', {
+              appointmentId: updatedAppointment.id,
+              status: 'COMPLETADO',
+            })
+            .pipe(
+              catchError((e) => {
+                console.warn(e)
+                throw new RpcException(e)
+              }),
+            ),
+        )
+      }
       return updatedAppointment
     } catch (e) {
       if (e.code) throw new PrismaRpcException(e)
 
       throw new InternalServerErrorRpcException(
-        `Error al actualizar el administrador`,
+        `Error al actualizar el estado de la cita`,
       )
     }
   }

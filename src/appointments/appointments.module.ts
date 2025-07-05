@@ -19,6 +19,11 @@ import { AppointmentsController } from './appointments.controller'
         transport: Transport.TCP,
         options: { host: envs.servicesMsHost, port: envs.servicesMsPort },
       },
+      {
+        name: Services.PAYMENTS_MS,
+        transport: Transport.TCP,
+        options: { host: envs.paymentsMsHost, port: envs.paymentsMsPort },
+      },
     ]),
   ],
   controllers: [AppointmentsController],

@@ -2,6 +2,8 @@ import { Type } from 'class-transformer'
 import { IsDate, IsEnum, IsInt, IsOptional, IsString } from 'class-validator'
 import { AppointmentStatus } from '@prisma/client'
 
+import { PaymentType } from '../interfaces/payment-status.enum'
+
 export class CreateAppointmentDto {
   @Type(() => Date)
   @IsDate()
@@ -21,6 +23,9 @@ export class CreateAppointmentDto {
 
   @IsEnum(AppointmentStatus)
   status: AppointmentStatus
+
+  @IsEnum(PaymentType)
+  paymentType: PaymentType
 
   @IsOptional()
   @IsString()

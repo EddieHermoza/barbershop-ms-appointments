@@ -1,5 +1,7 @@
 import { Type } from 'class-transformer'
-import { IsDate, IsInt, IsOptional, IsString } from 'class-validator'
+import { IsDate, IsEnum, IsInt, IsOptional, IsString } from 'class-validator'
+
+import { PaymentType } from '../interfaces/payment-status.enum'
 
 export class CreateAppointmentByAdminDto {
   @Type(() => Date)
@@ -12,6 +14,9 @@ export class CreateAppointmentByAdminDto {
   @Type(() => Number)
   @IsInt()
   barberId: number
+
+  @IsEnum(PaymentType)
+  paymentType: PaymentType
 
   @Type(() => Number)
   @IsInt()

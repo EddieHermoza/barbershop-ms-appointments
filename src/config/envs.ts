@@ -8,6 +8,8 @@ interface EnvVariables {
   USERS_MS_PORT: number
   SERVICES_MS_HOST: string
   SERVICES_MS_PORT: number
+  PAYMENTS_MS_PORT: number
+  PAYMENTS_MS_HOST: string
 }
 
 const envSchema = joi
@@ -18,6 +20,8 @@ const envSchema = joi
     USERS_MS_PORT: joi.number().required(),
     SERVICES_MS_HOST: joi.string().required(),
     SERVICES_MS_PORT: joi.number().required(),
+    PAYMENTS_MS_HOST: joi.string().required(),
+    PAYMENTS_MS_PORT: joi.number().required(),
   })
   .unknown(true)
 
@@ -35,4 +39,6 @@ export const envs = {
   usersMsPort: envVariables.USERS_MS_PORT,
   servicesMsHost: envVariables.SERVICES_MS_HOST,
   servicesMsPort: envVariables.SERVICES_MS_PORT,
+  paymentsMsPort: envVariables.PAYMENTS_MS_PORT,
+  paymentsMsHost: envVariables.PAYMENTS_MS_HOST,
 }

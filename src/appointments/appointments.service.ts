@@ -414,6 +414,22 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
       })
       const { status: appointmentStatus } = updatedAppointment
 
+      if (appointmentStatus === 'RECHAZADA') {
+        await firstValueFrom(
+          this.paymentService
+            .send('change-payment-status', {
+              appointmentId: updatedAppointment.id,
+              status: 'CANCELADA',
+            })
+            .pipe(
+              catchError((e) => {
+                console.warn(e)
+                throw new RpcException(e)
+              }),
+            ),
+        )
+      }
+
       if (appointmentStatus === 'CONFIRMADA') {
         await firstValueFrom(
           this.paymentService

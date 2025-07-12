@@ -121,17 +121,17 @@ export class AppointmentsController {
   }
 
   @MessagePattern('get-top-customers')
-  getTopCustomers(@Payload('limit') limit: number) {
-    return this.appointmentsService.getTopCustomers(limit)
+  getTopCustomers() {
+    return this.appointmentsService.getTopCustomers()
   }
 
   @MessagePattern('get-top-barbers')
-  getTopBarbers(@Payload('limit') limit: number) {
-    return this.appointmentsService.getTopBarbers(limit)
+  getTopBarbers() {
+    return this.appointmentsService.getTopBarbers()
   }
 
   @MessagePattern('get-top-services')
-  getTopServices(@Payload('limit') limit: number) {
-    return this.appointmentsService.getTopServices(limit)
+  getTopServices() {
+    return this.appointmentsService.getTopServices()
   }
 }

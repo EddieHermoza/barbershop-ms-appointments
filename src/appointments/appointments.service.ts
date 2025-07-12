@@ -485,33 +485,32 @@ export class AppointmentsService extends PrismaClient implements OnModuleInit {
       )
     }
   }
-  async getTopCustomers(limit: number) {
+  async getTopCustomers() {
     return this.appointment.groupBy({
       by: ['customerId'],
       _count: { customerId: true },
       where: { isArchived: false },
       orderBy: { _count: { customerId: 'desc' } },
-      take: limit,
     })
   }
 
-  async getTopServices(limit: number) {
-    return this.appointment.groupBy({
+  async getTopServices() {
+    const services = await this.appointment.groupBy({
       by: ['serviceId'],
       _count: { serviceId: true },
       where: { isArchived: false },
       orderBy: { _count: { serviceId: 'desc' } },
-      take: limit,
     })
+    return services
   }
 
-  async getTopBarbers(limit: number) {
-    return this.appointment.groupBy({
+  async getTopBarbers() {
+    const barbers = await this.appointment.groupBy({
       by: ['barberId'],
       _count: { barberId: true },
       where: { isArchived: false },
       orderBy: { _count: { barberId: 'desc' } },
-      take: limit,
     })
+    return barbers
   }
 }
